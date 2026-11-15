@@ -13,8 +13,7 @@ String sql = "SELECT user_id, full_name, email, role, password_hash "
 + "WHERE email = ? AND is_active = TRUE";
 
 try (Connection connection = DatabaseConnection.getConnection();
-PreparedStatement statement =
-connection.prepareStatement(sql)) {
+PreparedStatement statement = connection.prepareStatement(sql)) {
 
 statement.setString(1, email);
 
@@ -35,9 +34,7 @@ if (passwordMatches && roleMatches) {
 return new User(
 result.getInt("user_id"),
 result.getString("full_name"),
-result.getString("email"),
-savedRole
-);
+result.getString("email"),savedRole);
 }
 }
 }

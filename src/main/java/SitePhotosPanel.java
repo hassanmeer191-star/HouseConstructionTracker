@@ -1,7 +1,15 @@
 
-import javax.swing.*;
-import javax.swing.filechooser.FileNameExtensionFilter;
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.Image;
+import java.awt.Insets;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -10,6 +18,21 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JFileChooser;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 public class SitePhotosPanel extends JPanel {
 
@@ -184,7 +207,7 @@ String fileName = System.currentTimeMillis()
 + "_" + selectedImage.getName();
 
 savedPath = folder.resolve(fileName);
-
+//copies the selected image from its original location into our sitephotos folder
 Files.copy(selectedImage.toPath(), savedPath,
 StandardCopyOption.REPLACE_EXISTING);
 
@@ -222,7 +245,7 @@ JOptionPane.showMessageDialog(this,
 
 private void loadPhotos() {
 galleryPanel.removeAll();
-
+//etieve photo from db
 List<SitePhoto> photos = photoDAO.getPhotosByProject(projectId);
 
 if (photos.isEmpty()) {

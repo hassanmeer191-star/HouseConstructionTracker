@@ -1,8 +1,25 @@
 
-import javax.swing.*;
-import javax.swing.border.LineBorder;
-import java.awt.*;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.sql.SQLException;
+
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.border.LineBorder;
 
 public class LoginForm extends JFrame {
 
@@ -315,7 +332,7 @@ this.dispose();
 
 } else {
 
-// Homeowner and Admin dashboards will be connected later
+// Homeowner and Admin dashboards bad me connected
 JOptionPane.showMessageDialog(this,
     "Login successful!\nWelcome, "
     + user.getFullName() + ".",
