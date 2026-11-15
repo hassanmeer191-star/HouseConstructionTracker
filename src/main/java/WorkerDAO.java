@@ -11,7 +11,7 @@ import java.util.List;
 
 public class WorkerDAO {
 
-    // Add a new worker to the database
+    // Add a new worker  database me
     public int addWorker(Worker worker) throws SQLException {
 
         String sql = """
