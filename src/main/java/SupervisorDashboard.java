@@ -1,4 +1,3 @@
-
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -8,8 +7,18 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+
 import java.math.BigDecimal;
+
+import java.net.Socket;
+
 import java.sql.SQLException;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +42,8 @@ import javax.swing.RowFilter;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.JTextArea;
+
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
@@ -63,6 +74,7 @@ private JTextField projectSearchField;
 private JComboBox<String> statusFilter;
 
 public SupervisorDashboard() {
+FAQServer.startServer();
 setTitle("BuildTrack - Supervisor Dashboard");
 setSize(1200, 780);
 setMinimumSize(new Dimension(1000, 650));
@@ -1121,7 +1133,14 @@ dispose();
 new LoginForm();
 return;
 
-} else {
+}
+else if (section.equals("Homeowner Questions")) {                    //faq
+    pageLabel.setText("Workspace / Homeowner Questions");
+
+    JPanel faqPanel = createFAQPanel();
+    contentPanel.add(faqPanel, BorderLayout.CENTER);
+}
+else {
 pageLabel.setText("Workspace / " + section);
 
 JPanel placeholder = new JPanel(new GridBagLayout());
@@ -1139,6 +1158,140 @@ contentPanel.add(placeholder, BorderLayout.CENTER);
 
 contentPanel.revalidate();
 contentPanel.repaint();
+}
+// Creates an interactive FAQ panel using socket communication.
+private JPanel createFAQPanel() {
+    JPanel panel = new JPanel(new BorderLayout(20, 20));
+    panel.setBackground(BACKGROUND);
+    panel.setBorder(new EmptyBorder(30, 35, 30, 35));
+
+    // Heading section
+    JPanel headingPanel = new JPanel();
+    headingPanel.setLayout(new BoxLayout(headingPanel, BoxLayout.Y_AXIS));
+    headingPanel.setBackground(BACKGROUND);
+
+    JLabel heading = new JLabel("Homeowner FAQs");
+    heading.setFont(new Font("Arial", Font.BOLD, 28));
+    heading.setForeground(TEXT);
+
+    JLabel subtitle = new JLabel(
+        "Select a frequently asked question to receive an instant answer."
+    );
+    subtitle.setFont(new Font("Arial", Font.PLAIN, 15));
+    subtitle.setForeground(new Color(100, 100, 100));
+
+    headingPanel.add(heading);
+    headingPanel.add(Box.createVerticalStrut(8));
+    headingPanel.add(subtitle);
+
+    panel.add(headingPanel, BorderLayout.NORTH);
+
+    // Main content card
+    JPanel card = new JPanel();
+    card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+    card.setBackground(Color.WHITE);
+    card.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createLineBorder(new Color(220, 225, 230)),
+        new EmptyBorder(30, 35, 30, 35)
+    ));
+
+    JLabel questionLabel = new JLabel("Choose Your Question");
+    questionLabel.setFont(new Font("Arial", Font.BOLD, 19));
+    questionLabel.setForeground(TEXT);
+
+    String[] questions = {
+        "How can I check construction progress?",
+        "When will the next construction stage begin?",
+        "Can I see the latest site photos?",
+        "How often is construction progress updated?",
+        "Who should I contact about construction delays?"
+    };
+
+    JComboBox<String> questionBox = new JComboBox<>(questions);
+    questionBox.setFont(new Font("Arial", Font.PLAIN, 16));
+    questionBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 45));
+    questionBox.setPreferredSize(new Dimension(500, 45));
+
+    JButton askButton = new JButton("Get Answer");
+    askButton.setFont(new Font("Arial", Font.BOLD, 16));
+    askButton.setForeground(Color.WHITE);
+    askButton.setBackground(new Color(35, 105, 80));
+    askButton.setFocusPainted(false);
+    askButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
+    askButton.setPreferredSize(new Dimension(160, 45));
+    askButton.setMaximumSize(new Dimension(160, 45));
+
+    JLabel answerLabel = new JLabel("Answer");
+    answerLabel.setFont(new Font("Arial", Font.BOLD, 19));
+    answerLabel.setForeground(TEXT);
+
+    JTextArea answerArea = new JTextArea(4, 35);
+    answerArea.setFont(new Font("Arial", Font.PLAIN, 17));
+    answerArea.setForeground(new Color(55, 65, 75));
+    answerArea.setBackground(new Color(245, 248, 247));
+    answerArea.setEditable(false);
+    answerArea.setLineWrap(true);
+    answerArea.setWrapStyleWord(true);
+    answerArea.setBorder(new EmptyBorder(15, 15, 15, 15));
+    answerArea.setText("Select a question and click Get Answer.");
+
+    JScrollPane answerScroll = new JScrollPane(answerArea);
+    answerScroll.setBorder(BorderFactory.createLineBorder(
+        new Color(220, 225, 230)
+    ));
+    answerScroll.setPreferredSize(new Dimension(500, 125));
+    answerScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 125));
+
+    // Send selected question to the FAQ server.
+    askButton.addActionListener(e -> {
+
+        String question = (String) questionBox.getSelectedItem();
+
+        askButton.setEnabled(false);
+        answerArea.setText("Connecting to FAQ server...");
+
+        try (
+            Socket socket = new Socket("localhost", 5000);
+
+            PrintWriter output = new PrintWriter(
+                socket.getOutputStream(), true
+            );
+
+            BufferedReader input = new BufferedReader(
+                new InputStreamReader(socket.getInputStream())
+            )
+        ) {
+
+            output.println(question);
+
+            String answer = input.readLine();
+
+            answerArea.setText(answer != null ? answer : "No answer received.");
+
+        } catch (IOException ex) {
+
+            answerArea.setText(
+                "Unable to connect to FAQ Server. Please try again."
+            );
+
+        } finally {
+            askButton.setEnabled(true);
+        }
+    });
+
+    card.add(questionLabel);
+    card.add(Box.createVerticalStrut(15));
+    card.add(questionBox);
+    card.add(Box.createVerticalStrut(20));
+    card.add(askButton);
+    card.add(Box.createVerticalStrut(30));
+    card.add(answerLabel);
+    card.add(Box.createVerticalStrut(12));
+    card.add(answerScroll);
+
+    panel.add(card, BorderLayout.CENTER);
+
+    return panel;
 }
 
 public static void main(String[] args) {
