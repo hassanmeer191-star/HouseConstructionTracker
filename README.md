@@ -56,7 +56,7 @@ src/main/java/
    git checkout hassan
    ```
 2. Create a PostgreSQL database for the application.
-3. Configure your database connection in `DatabaseConnection.java` with your own PostgreSQL host, database name, username, and password. Do not commit real credentials to the repository.
+3. Copy `.env.example` to `.env` in the project root and fill in your own PostgreSQL `DB_URL`, `DB_USER`, and `DB_PASSWORD`. The `.env` file is git-ignored; never commit real credentials.
 4. Build and run:
    ```bash
    mvn package

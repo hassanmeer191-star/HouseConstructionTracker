@@ -1,2 +1,6 @@
 /target/
 /nbproject/
+
+# Local secrets - never commit
+.env
+!.env.example
