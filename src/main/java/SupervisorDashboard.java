@@ -8,14 +8,10 @@ import java.awt.Font;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
 
 import java.math.BigDecimal;
 
-import java.net.Socket;
 
 import java.sql.SQLException;
 
@@ -64,8 +60,9 @@ private JPanel sidebarPanel;
 private final List<ProjectInfo> projects = new ArrayList<>();
 private final ProjectDAO projectDAO = new ProjectDAO();
 
-// Temporary test ID. Connect this to LoginForm later.
-private final int currentSupervisorId = 1;
+// Logged-in supervisor, passed in from LoginForm.
+private final int currentSupervisorId;
+private final String currentSupervisorName;
 
 private DefaultTableModel projectTableModel;
 private JTable projectTable;
@@ -74,7 +71,15 @@ private JTextField projectSearchField;
 private JComboBox<String> statusFilter;
 
 public SupervisorDashboard() {
-FAQServer.startServer();
+this(1, "Muhammad Hassan");
+}
+
+public SupervisorDashboard(int supervisorId, String supervisorName) {
+this.currentSupervisorId = supervisorId;
+this.currentSupervisorName = supervisorName;
+// FAQ socket server for the Frequently Asked Questions page.
+// Started in its own thread so it does not block the dashboard.
+new Thread(FAQServer::startServer).start();
 setTitle("BuildTrack - Supervisor Dashboard");
 setSize(1200, 780);
 setMinimumSize(new Dimension(1000, 650));
@@ -127,10 +132,11 @@ sidebarPanel.add(logo);
 sidebarPanel.add(workspace);
 
 String[] menuItems = {
-"Overview", "Construction Projects", "Construction Stages",
-"Progress Updates", "Daily Work Status", "Homeowner Questions",
+"Overview", "Construction Projects",
+"Progress Updates", "Frequently Asked Questions",
+"Homeowner Questions",
 "Budget and Expenses", "Workers Management", "Site Photos",
-"Reports and History", "Settings"
+"Settings"
 };
 
 for (String item : menuItems) {
@@ -149,7 +155,7 @@ sidebarPanel.add(Box.createVerticalStrut(5));
 sidebarPanel.add(Box.createVerticalGlue());
 
 JLabel profile = new JLabel(
-"<html><b>Muhammad Hassan</b><br>"
+"<html><b>" + currentSupervisorName + "</b><br>"
 + "<font color='#B9C7DD'>Supervisor</font></html>");
 profile.setForeground(Color.WHITE);
 profile.setFont(new Font("Arial", Font.PLAIN, 12));
@@ -217,11 +223,52 @@ return topBar;
 // ---------------- OVERVIEW ----------------
 
 private JPanel createDashboardContent() {
+// Real data for the logged-in supervisor.
+// A new supervisor simply gets empty lists.
+List<Map<String, Object>> myProjects = new ArrayList<>();
+List<Map<String, Object>> history = new ArrayList<>();
+List<Map<String, Object>> questions = new ArrayList<>();
+
+try {
+for (Map<String, Object> row : projectDAO.getAllProjects()) {
+if (((Number) row.get("supervisor_id")).intValue()
+== currentSupervisorId) {
+myProjects.add(row);
+}
+}
+history = new ProgressUpdateDAO()
+.getHistoryForSupervisor(currentSupervisorId);
+questions = new SitePhotoQuestionDAO()
+.getQuestionsForSupervisor(currentSupervisorId);
+} catch (SQLException ex) {
+showError("Could not load overview data:\n"
++ ex.getMessage());
+}
+
+int totalProgress = 0;
+int inProgress = 0;
+for (Map<String, Object> project : myProjects) {
+totalProgress += ((Number) project.get(
+"progress_percent")).intValue();
+if ("In Progress".equals(project.get("status"))) {
+inProgress++;
+}
+}
+int averageProgress = myProjects.isEmpty()
+? 0 : totalProgress / myProjects.size();
+
+int pendingQuestions = 0;
+for (Map<String, Object> question : questions) {
+if (question.get("answer") == null) {
+pendingQuestions++;
+}
+}
+
 JPanel dashboard = new JPanel();
 dashboard.setLayout(new BoxLayout(dashboard, BoxLayout.Y_AXIS));
 dashboard.setBackground(BACKGROUND);
 
-JLabel heading = new JLabel("Good morning, Muhammad!");
+JLabel heading = new JLabel("Welcome, " + currentSupervisorName + "!");
 heading.setFont(new Font("Arial", Font.BOLD, 27));
 heading.setForeground(TEXT);
 heading.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -239,30 +286,40 @@ dashboard.add(subtitle);
 JPanel stats = new JPanel(new GridLayout(1, 4, 15, 0));
 stats.setBackground(BACKGROUND);
 stats.setMaximumSize(new Dimension(Integer.MAX_VALUE, 115));
+stats.setPreferredSize(new Dimension(900, 115));
 stats.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-stats.add(createStatCard("Active Projects", "3",
+stats.add(createStatCard("Active Projects",
+String.valueOf(myProjects.size()),
 "Currently managed", BLUE));
-stats.add(createStatCard("Average Progress", "65%",
+stats.add(createStatCard("Average Progress",
+averageProgress + "%",
 "Across all projects", GREEN));
-stats.add(createStatCard("Pending Questions", "4",
+stats.add(createStatCard("Pending Questions",
+String.valueOf(pendingQuestions),
 "Need a reply", ORANGE));
-stats.add(createStatCard("Today's Work", "In Progress",
+stats.add(createStatCard("Today's Work",
+inProgress > 0 ? "In Progress" : "No active work",
 "Site activity", BLUE));
 
 dashboard.add(stats);
 dashboard.add(Box.createVerticalStrut(22));
 
-JPanel projectPanel = createProjectPanel();
+JPanel projectPanel = createProjectPanel(myProjects);
 projectPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+projectPanel.setMaximumSize(
+new Dimension(Integer.MAX_VALUE, 330));
 dashboard.add(projectPanel);
 dashboard.add(Box.createVerticalStrut(20));
 
 JPanel lowerPanels = new JPanel(new GridLayout(1, 2, 18, 0));
 lowerPanels.setBackground(BACKGROUND);
 lowerPanels.setAlignmentX(Component.LEFT_ALIGNMENT);
-lowerPanels.add(createActivityPanel());
-lowerPanels.add(createQuestionsPanel());
+lowerPanels.setMaximumSize(
+new Dimension(Integer.MAX_VALUE, 330));
+lowerPanels.setPreferredSize(new Dimension(900, 330));
+lowerPanels.add(createActivityPanel(history));
+lowerPanels.add(createQuestionsPanel(questions));
 dashboard.add(lowerPanels);
 dashboard.add(Box.createVerticalStrut(20));
 
@@ -279,7 +336,8 @@ quickActions.setMaximumSize(new Dimension(Integer.MAX_VALUE, 55));
 quickActions.setAlignmentX(Component.LEFT_ALIGNMENT);
 
 quickActions.add(createActionButton("Update Progress"));
-quickActions.add(createActionButton("Daily Work Status"));
+quickActions.add(createActionButton(
+        "Frequently Asked Questions"));
 quickActions.add(createActionButton("Upload Site Photos"));
 quickActions.add(createActionButton("Manage Workers"));
 dashboard.add(quickActions);
@@ -315,7 +373,8 @@ card.add(descLabel);
 return card;
 }
 
-private JPanel createProjectPanel() {
+private JPanel createProjectPanel(
+List<Map<String, Object>> myProjects) {
 JPanel panel = createWhitePanel();
 panel.setLayout(new BorderLayout(10, 12));
 panel.setBorder(new EmptyBorder(18, 18, 18, 18));
@@ -333,14 +392,27 @@ heading.add(title, BorderLayout.WEST);
 heading.add(viewAll, BorderLayout.EAST);
 panel.add(heading, BorderLayout.NORTH);
 
-JPanel rows = new JPanel(new GridLayout(3, 1, 0, 8));
+JPanel rows = new JPanel();
+rows.setLayout(new BoxLayout(rows, BoxLayout.Y_AXIS));
 rows.setBackground(Color.WHITE);
-rows.add(createProjectRow("House 12 - Bahria Town",
-"Homeowner: Ali Ahmed", 65, "On Track", GREEN));
-rows.add(createProjectRow("House 08 - DHA Phase 2",
-"Homeowner: Usman Khan", 42, "Needs Attention", ORANGE));
-rows.add(createProjectRow("House 21 - Gulraiz Housing",
-"Homeowner: Ahmed Raza", 88, "Near Completion", BLUE));
+
+if (myProjects.isEmpty()) {
+rows.add(emptyLabel("No projects assigned yet."));
+} else {
+int shown = 0;
+for (Map<String, Object> project : myProjects) {
+if (shown == 3) {
+break;
+}
+String status = (String) project.get("status");
+rows.add(createProjectRow(
+(String) project.get("project_name"),
+"Homeowner: " + project.get("homeowner_name"),
+((Number) project.get("progress_percent")).intValue(),
+status, statusColor(status)));
+shown++;
+}
+}
 
 panel.add(rows, BorderLayout.CENTER);
 return panel;
@@ -391,7 +463,8 @@ row.add(progressPanel, BorderLayout.EAST);
 return row;
 }
 
-private JPanel createActivityPanel() {
+private JPanel createActivityPanel(
+List<Map<String, Object>> history) {
 JPanel panel = createWhitePanel();
 panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
 panel.setBorder(new EmptyBorder(18, 18, 18, 18));
@@ -402,14 +475,23 @@ title.setForeground(TEXT);
 title.setBorder(new EmptyBorder(0, 0, 15, 0));
 
 panel.add(title);
-panel.add(createActivityItem("Progress updated",
-"House 12 progress changed to 65%", "Today"));
-panel.add(createActivityItem("New homeowner question",
-"A question was received", "Today"));
-panel.add(createActivityItem("Site photo uploaded",
-"New construction photo added", "Yesterday"));
-panel.add(createActivityItem("Daily status updated",
-"Work marked as in progress", "Yesterday"));
+
+if (history.isEmpty()) {
+panel.add(emptyLabel("No recent activity yet."));
+} else {
+int shown = 0;
+for (Map<String, Object> entry : history) {
+if (shown == 4) {
+break;
+}
+panel.add(createActivityItem(
+entry.get("project_name") + " - "
++ entry.get("action"),
+shorten((String) entry.get("details")),
+formatDate(entry.get("created_at"))));
+shown++;
+}
+}
 return panel;
 }
 
@@ -444,7 +526,8 @@ item.add(timeLabel, BorderLayout.EAST);
 return item;
 }
 
-private JPanel createQuestionsPanel() {
+private JPanel createQuestionsPanel(
+List<Map<String, Object>> questions) {
 JPanel panel = createWhitePanel();
 panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
 panel.setBorder(new EmptyBorder(18, 18, 18, 18));
@@ -455,10 +538,22 @@ title.setForeground(TEXT);
 title.setBorder(new EmptyBorder(0, 0, 15, 0));
 panel.add(title);
 
-panel.add(createQuestionItem("Ali Ahmed - House 12",
-"When will the next stage begin?", "Pending reply"));
-panel.add(createQuestionItem("Usman Khan - House 08",
-"Can I see the latest site photos?", "Pending reply"));
+int shown = 0;
+for (Map<String, Object> question : questions) {
+if (question.get("answer") != null || shown == 3) {
+continue;
+}
+panel.add(createQuestionItem(
+question.get("asked_by_name") + " - "
++ question.get("project_name"),
+(String) question.get("question_text"),
+"Pending reply"));
+shown++;
+}
+
+if (shown == 0) {
+panel.add(emptyLabel("No pending questions."));
+}
 
 JButton viewAll = new JButton("View All Questions");
 viewAll.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -496,6 +591,41 @@ item.add(questionLabel);
 item.add(Box.createVerticalStrut(5));
 item.add(statusLabel);
 return item;
+}
+
+private String shorten(String text) {
+if (text == null) {
+return "";
+}
+return text.length() > 65
+? text.substring(0, 65) + "..." : text;
+}
+
+private JLabel emptyLabel(String text) {
+JLabel label = new JLabel(text);
+label.setFont(new Font("Arial", Font.PLAIN, 13));
+label.setForeground(Color.GRAY);
+label.setBorder(new EmptyBorder(10, 0, 10, 0));
+label.setAlignmentX(Component.LEFT_ALIGNMENT);
+return label;
+}
+
+private Color statusColor(String status) {
+if ("In Progress".equals(status)) {
+return GREEN;
+}
+if ("On Hold".equals(status)) {
+return ORANGE;
+}
+return BLUE;
+}
+
+private String formatDate(Object value) {
+if (value == null) {
+return "";
+}
+return new java.text.SimpleDateFormat("dd MMM")
+.format((java.util.Date) value);
 }
 
 private JPanel createWhitePanel() {
@@ -661,6 +791,12 @@ projectDAO.getAllProjects();
 projects.clear();
 
 for (Map<String, Object> row : databaseProjects) {
+// Only show projects assigned to this supervisor.
+if (((Number) row.get("supervisor_id")).intValue()
+!= currentSupervisorId) {
+continue;
+}
+
 projects.add(new ProjectInfo(
 ((Number) row.get("project_id")).intValue(),
 (String) row.get("project_name"),
@@ -1134,11 +1270,33 @@ new LoginForm();
 return;
 
 }
-else if (section.equals("Homeowner Questions")) {                    //faq
+else if (section.equals("Homeowner Questions")) {
     pageLabel.setText("Workspace / Homeowner Questions");
 
-    JPanel faqPanel = createFAQPanel();
-    contentPanel.add(faqPanel, BorderLayout.CENTER);
+    // Real homeowner questions from site_photo_questions.
+    contentPanel.add(
+        new HomeownerQuestionsPanel(currentSupervisorId),
+        BorderLayout.CENTER
+    );
+
+} else if (section.equals("Progress Updates")
+        || section.equals("Update Progress")) {
+    pageLabel.setText("Workspace / Progress Updates");
+    contentPanel.add(
+        new ProgressUpdatesPanel(currentSupervisorId),
+        BorderLayout.CENTER
+    );
+
+} else if (section.equals("Budget and Expenses")) {
+    pageLabel.setText("Workspace / Budget and Expenses");
+    contentPanel.add(
+        new BudgetExpensesPanel(currentSupervisorId),
+        BorderLayout.CENTER
+    );
+
+} else if (section.equals("Frequently Asked Questions")) {
+    pageLabel.setText("Workspace / Frequently Asked Questions");
+    contentPanel.add(createFAQPanel(), BorderLayout.CENTER);
 }
 else {
 pageLabel.setText("Workspace / " + section);
@@ -1170,7 +1328,8 @@ private JPanel createFAQPanel() {
     headingPanel.setLayout(new BoxLayout(headingPanel, BoxLayout.Y_AXIS));
     headingPanel.setBackground(BACKGROUND);
 
-    JLabel heading = new JLabel("Homeowner FAQs");
+    JLabel heading = new JLabel(
+        "Frequently Asked Questions");
     heading.setFont(new Font("Arial", Font.BOLD, 28));
     heading.setForeground(TEXT);
 
@@ -1200,11 +1359,12 @@ private JPanel createFAQPanel() {
     questionLabel.setForeground(TEXT);
 
     String[] questions = {
-        "How can I check construction progress?",
-        "When will the next construction stage begin?",
-        "Can I see the latest site photos?",
-        "How often is construction progress updated?",
-        "Who should I contact about construction delays?"
+        "How do I request additional budget for a project?",
+        "What should I do if a project is delayed?",
+        "How do I get approval for hiring more workers?",
+        "Who approves a change in the construction plan?",
+        "How do I report a safety issue on site?",
+        "When are supervisor progress reports due?"
     };
 
     JComboBox<String> questionBox = new JComboBox<>(questions);
@@ -1250,23 +1410,9 @@ private JPanel createFAQPanel() {
         askButton.setEnabled(false);
         answerArea.setText("Connecting to FAQ server...");
 
-        try (
-            Socket socket = new Socket("localhost", 5000);
+        try {
 
-            PrintWriter output = new PrintWriter(
-                socket.getOutputStream(), true
-            );
-
-            BufferedReader input = new BufferedReader(
-                new InputStreamReader(socket.getInputStream())
-            )
-        ) {
-
-            output.println(question);
-
-            String answer = input.readLine();
-
-            answerArea.setText(answer != null ? answer : "No answer received.");
+            answerArea.setText(FAQClient.askQuestion(question));
 
         } catch (IOException ex) {
 

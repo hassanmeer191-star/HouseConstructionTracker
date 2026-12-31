@@ -326,7 +326,8 @@ if (user != null) {
 // Open the Supervisor Dashboard
 if (user.getRole().equalsIgnoreCase("Supervisor")) {
 
-SupervisorDashboard dashboard = new SupervisorDashboard();
+SupervisorDashboard dashboard = new SupervisorDashboard(
+user.getUserId(), user.getFullName());
 dashboard.setVisible(true);
 this.dispose();
 
@@ -350,8 +351,7 @@ JOptionPane.ERROR_MESSAGE);
 
 } catch (SQLException e) {
 
-JOptionPane.showMessageDialog(this,
-"Could not connect to the database.\n"
+JOptionPane.showMessageDialog(this,"Could not connect to the database.\n"
 + "Please try again.",
 "Database Error",
 JOptionPane.ERROR_MESSAGE);
