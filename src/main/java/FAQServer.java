@@ -1,89 +1,53 @@
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+
 public class FAQServer {
 private static final int PORT = 5000;
-// Stores hardcoded FAQ questions and answers.
-private static final Map<String, String> faqs = new LinkedHashMap<>();
+private static final Map<String, String> faqs = new HashMap<>();
+
 static {
-faqs.put(
-"How can I check construction progress?",
-"You can check construction progress through your project dashboard."
-);
-faqs.put(
-"When will the next construction stage begin?",
-"The next stage begins after the current stage is completed."
-);
-faqs.put(
-"Can I see the latest site photos?",
-"Yes, you can view the latest site photos in the Site Photos section."
-);
-faqs.put(
-"How often is construction progress updated?",
-"The supervisor updates construction progress regularly."
-);
-faqs.put(
-"Who should I contact about construction delays?",
-"You should contact your assigned supervisor."
-);
+faqs.put("how do i request additional budget for a project?", "Send the admin a budget request with the project name, amount needed, and reason. Work beyond the approved budget should not start until the admin approves it.");
+faqs.put("what should i do if a project is delayed?", "Update the project status and progress, note the reason for the delay, and inform the admin the same day so a revised timeline can be agreed.");
+faqs.put("how do i get approval for hiring more workers?", "Share the number of workers, job types, and daily wages with the admin. Add them in Workers Management once approval is received.");
+faqs.put("who approves a change in the construction plan?", "Plan changes need admin approval first. Do not start changed work on site until the admin confirms it in writing.");
+faqs.put("how do i report a safety issue on site?", "Stop the unsafe work immediately, inform the admin right away, and upload site photos of the issue so it can be reviewed.");
+faqs.put("when are supervisor progress reports due?", "Progress reports are due at the end of each week. Update project progress, expenses, and site photos before submitting.");
 }
 
-// Starts the FAQ socket server.
 public static void startServer() {
 try (ServerSocket serverSocket = new ServerSocket(PORT)) {
 System.out.println("FAQ Server started on port " + PORT);
-System.out.println("Waiting for homeowner connections...");
+System.out.println("Waiting for supervisor connections...");
+
 while (true) {
-Socket clientSocket = serverSocket.accept();
-System.out.println("Homeowner connected: "
-+ clientSocket.getInetAddress());
-handleClient(clientSocket);
+try (
+Socket socket = serverSocket.accept();
+BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+PrintWriter output = new PrintWriter(socket.getOutputStream(), true)
+) {
+System.out.println("Supervisor connected: " + socket.getInetAddress());
+
+String question;
+while ((question = input.readLine()) != null) {
+if (question.equalsIgnoreCase("exit")) break;
+
+String answer = faqs.getOrDefault(
+question.trim().toLowerCase(),
+"Sorry, this question is not available in our FAQs."
+);
+
+output.println(answer);
+System.out.println("Q: " + question + " -> A: " + answer);
+}
+System.out.println("Supervisor disconnected.");
+}
 }
 } catch (IOException e) {
 System.out.println("FAQ Server Error: " + e.getMessage());
 }
 }
-// Receives homeowner questions and sends matching answers.
-private static void handleClient(Socket clientSocket) {
-try (
-Socket socket = clientSocket;
-BufferedReader input = new BufferedReader(
-new InputStreamReader(socket.getInputStream())
-);
-PrintWriter output = new PrintWriter(
-socket.getOutputStream(), true
-)
-) {
-String question;
-while ((question = input.readLine()) != null) {
-if (question.equalsIgnoreCase("exit")) {
-break;
-}
-String answer = findAnswer(question);
-output.println(answer);
-System.out.println("Question: " + question);
-System.out.println("Answer: " + answer);
-}
-} catch (IOException e) {
-System.out.println("Client connection error: " + e.getMessage());
-}
-System.out.println("Homeowner disconnected.");
-}
-// Searches for the answer to the received question.
-private static String findAnswer(String question) {
-for (Map.Entry<String, String> faq : faqs.entrySet()) {
-if (faq.getKey().equalsIgnoreCase(question.trim())) {
-return faq.getValue();
-}
-}
-return "Sorry, this question is not available in our FAQs.";
-}
-// Main method to run the FAQ server.
+
 public static void main(String[] args) {
 startServer();
 }
