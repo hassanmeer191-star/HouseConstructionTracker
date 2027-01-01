@@ -331,9 +331,17 @@ user.getUserId(), user.getFullName());
 dashboard.setVisible(true);
 this.dispose();
 
+} else if (user.getRole().equalsIgnoreCase("Admin")) {
+
+// Open the Admin Dashboard
+AdminDashboard dashboard = new AdminDashboard(
+user.getUserId(), user.getFullName());
+dashboard.setVisible(true);
+this.dispose();
+
 } else {
 
-// Homeowner and Admin dashboards bad me connected
+// Homeowner dashboard bad me connected
 JOptionPane.showMessageDialog(this,
     "Login successful!\nWelcome, "
     + user.getFullName() + ".",
@@ -341,6 +349,14 @@ JOptionPane.showMessageDialog(this,
     JOptionPane.INFORMATION_MESSAGE);
 }
 
+} else if (userDAO.isDeactivated(email, password, role)) {
+
+// Correct details but admin deactivated this account
+JOptionPane.showMessageDialog(this,
+"Your account has been deactivated by admin.\n"
++ "Please contact admin to activate your account.",
+"Account Deactivated",
+JOptionPane.WARNING_MESSAGE);
 } else {
 
 JOptionPane.showMessageDialog(this,
