@@ -10,7 +10,6 @@ private String description;
 private String imageUrl;
 private String originalFileName;
 private LocalDateTime postedAt;
-
 public SitePhoto(int projectId, int uploadedBy,
 String photoTitle, String constructionStage,
 String description, String imageUrl,

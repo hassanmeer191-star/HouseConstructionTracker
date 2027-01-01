@@ -6,12 +6,11 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
-
 /**
  * Database connection settings are read from a local .env file in the
  * project root (DB_URL, DB_USER, DB_PASSWORD), or from environment
  * variables with the same names. The .env file is git-ignored and must
- * never be committed. See .env.example for the expected format.
+ * never be committed
  */
 public class DatabaseConnection {
 
