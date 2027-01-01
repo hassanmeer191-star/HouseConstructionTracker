@@ -1,5 +1,6 @@
 /target/
 /nbproject/
+*.class
 
 # Local secrets - never commit
 .env
