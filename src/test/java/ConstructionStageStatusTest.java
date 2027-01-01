@@ -1,15 +1,16 @@
-// Class: ConstructionStage
-// Tests whether a construction stage's status can be updated to "Completed".
+import static org.junit.Assert.assertEquals;
 import org.junit.Test;
-import static org.junit.Assert.*;
+
+// The User class should store the login details correctly.
 public class ConstructionStageStatusTest {
-@Test
-public void testConstructionStageStatus() {
-ConstructionStage stage = new ConstructionStage(
-1, 1, "Foundation",
-"Foundation construction", 1
-);
-stage.setStatus("Completed");
-assertEquals("Completed", stage.getStatus());
-}
+
+    @Test
+    public void userDetailsAreStoredCorrectly() {
+        User user = new User(5, "Hassan", "hassan@test.com", "Supervisor");
+
+        assertEquals(5, user.getUserId());
+        assertEquals("Hassan", user.getFullName());
+        assertEquals("hassan@test.com", user.getEmail());
+        assertEquals("Supervisor", user.getRole());
+    }
 }

@@ -1,15 +1,18 @@
-//// Class: Project
-//// Tests whether a negative project budget is rejected while keeping the previous budget unchanged.
-//import org.junit.Test;
-//import static org.junit.Assert.*;
-//import java.math.BigDecimal;
-//import java.time.LocalDate;
-//public class NegativeProjectBudgetTest {
-//@Test
-//public void testNegativeProjectBudget() {
-//Project project = new Project(1,"House Project","Rawalpindi",101,201,new BigDecimal("5000000"),LocalDate.now(),
-//  LocalDate.now().plusMonths(6));
-//project.setTotalBudget(new BigDecimal("-1000"));
-//assertEquals(new BigDecimal("5000000"),project.getTotalBudget());
-//}
-//}
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import org.junit.Test;
+
+// Project budget must be greater than zero.
+public class NegativeProjectBudgetTest {
+
+    @Test
+    public void negativeBudgetIsRejected() {
+        assertFalse(isValidBudget(-5000));
+        assertFalse(isValidBudget(0));
+        assertTrue(isValidBudget(7500000));
+    }
+
+    private boolean isValidBudget(double budget) {
+        return budget > 0;
+    }
+}

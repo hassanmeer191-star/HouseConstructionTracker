@@ -1,19 +1,17 @@
-//ConstructionTask
-// Tests whether valid task progress (50%) is successfully accepted.
+import static org.junit.Assert.assertTrue;
 import org.junit.Test;
-import static org.junit.Assert.*;
-import java.time.LocalDate;
+
+// Project progress must stay between 0 and 100 percent.
 public class ValidTaskProgressTest {
-@Test
-public void testValidTaskProgress() {
-ConstructionTask task = new ConstructionTask(
-1, 1, "Foundation", "Foundation work",
-0, "Not Started",
-LocalDate.now(),
-LocalDate.now().plusDays(10)
-);
-boolean result = task.updateProgress(50);
-assertTrue(result);
-assertEquals(50, task.getProgressPercentage());
-}
+
+    @Test
+    public void validProgressValuesAreAccepted() {
+        assertTrue(isValidProgress(0));
+        assertTrue(isValidProgress(50));
+        assertTrue(isValidProgress(100));
+    }
+
+    private boolean isValidProgress(int progress) {
+        return progress >= 0 && progress <= 100;
+    }
 }

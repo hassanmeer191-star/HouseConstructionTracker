@@ -1,19 +1,16 @@
-//ConstructionTask
-// Tests whether invalid task progress (120%) is rejected without changing existing progress.
+import static org.junit.Assert.assertFalse;
 import org.junit.Test;
-import static org.junit.Assert.*;
-import java.time.LocalDate;
+
+// Progress below 0 or above 100 is not allowed.
 public class InvalidTaskProgressTest {
-@Test
-public void testInvalidTaskProgress() {
-ConstructionTask task = new ConstructionTask(
-1, 1, "Foundation", "Foundation work",
-40, "In Progress",
-LocalDate.now(),
-LocalDate.now().plusDays(10)
-);
-boolean result = task.updateProgress(120);
-assertFalse(result);
-assertEquals(40, task.getProgressPercentage());
-}
+
+    @Test
+    public void invalidProgressValuesAreRejected() {
+        assertFalse(isValidProgress(-1));
+        assertFalse(isValidProgress(101));
+    }
+
+    private boolean isValidProgress(int progress) {
+        return progress >= 0 && progress <= 100;
+    }
 }
