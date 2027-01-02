@@ -11,6 +11,11 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 
 import javax.swing.BorderFactory;
@@ -51,6 +56,10 @@ public class AdminDashboard extends JFrame {
     public AdminDashboard(int adminId, String adminName) {
         this.adminId = adminId;
         this.adminName = adminName;
+
+        // Start Users REST API in background. Create User and
+        // Manage Users pages call this API for account work.
+        UserRestServer.startInBackground();
 
         setTitle("BuildTrack - Admin Dashboard");
         setSize(1280, 800);
@@ -880,8 +889,11 @@ public class AdminDashboard extends JFrame {
                 String role = roleCombo.getSelectedItem().toString();
 
                 try {
-                    UserAccountDAO userDao = new UserAccountDAO();
-                    userDao.createUser(name, email, password, role);
+                    // POST /users through REST API.
+                    // Body format: name|email|password|role
+                    String body = name + "|" + email + "|"
+                            + password + "|" + role;
+                    sendApiRequest("POST", "/users", body);
                     statusLabel.setForeground(GREEN);
                     statusLabel.setText(role + " account created for "
                             + name + ".");
@@ -938,7 +950,9 @@ public class AdminDashboard extends JFrame {
 
         final ArrayList<String[]> users = new ArrayList<>();
         try {
-            users.addAll(dao.getAllUsers());
+            // GET /users through REST API when this menu opens.
+            String answer = sendApiRequest("GET", "/users", null);
+            users.addAll(parseUsers(answer));
             for (int i = 0; i < users.size(); i++) {
                 model.addRow(users.get(i));
             }
@@ -987,7 +1001,8 @@ public class AdminDashboard extends JFrame {
                 }
 
                 try {
-                    dao.deleteUser(userId);
+                    // DELETE /users/{id} through REST API.
+                    sendApiRequest("DELETE", "/users/" + userId, null);
                     showSection("Manage Users");
                 } catch (Exception ex) {
                     // Account is linked with projects/history,
@@ -1003,7 +1018,9 @@ public class AdminDashboard extends JFrame {
 
                     if (choice == JOptionPane.YES_OPTION) {
                         try {
-                            dao.setUserActive(userId, false);
+                            // PUT /users/{id} through REST API.
+                            sendApiRequest("PUT", "/users/" + userId,
+                                    "false");
                             showSection("Manage Users");
                         } catch (Exception ex2) {
                             statusLabel.setForeground(RED);
@@ -1038,7 +1055,9 @@ public class AdminDashboard extends JFrame {
 
                 boolean makeActive = user[4].equals("Inactive");
                 try {
-                    dao.setUserActive(userId, makeActive);
+                    // PUT /users/{id} through REST API.
+                    sendApiRequest("PUT", "/users/" + userId,
+                            String.valueOf(makeActive));
                     showSection("Manage Users");
                 } catch (Exception ex) {
                     statusLabel.setForeground(RED);
@@ -1061,5 +1080,65 @@ public class AdminDashboard extends JFrame {
 
         panel.add(center, BorderLayout.CENTER);
         return panel;
+    }
+
+    // ---------------- Users REST API calls ----------------
+    // These small methods send requests to UserRestServer.
+    // Create User uses POST, Manage Users uses GET,
+    // Activate/Deactivate uses PUT, Delete uses DELETE.
+
+    private String sendApiRequest(String method, String path,
+            String body) throws Exception {
+
+        URL url = new URL("http://localhost:8080" + path);
+        HttpURLConnection connection =
+                (HttpURLConnection) url.openConnection();
+        connection.setRequestMethod(method);
+        connection.setConnectTimeout(5000);
+        connection.setReadTimeout(10000);
+
+        if (body != null) {
+            connection.setDoOutput(true);
+            connection.setRequestProperty(
+                    "Content-Type", "text/plain");
+            OutputStream output = connection.getOutputStream();
+            output.write(body.getBytes(StandardCharsets.UTF_8));
+            output.close();
+        }
+
+        int status = connection.getResponseCode();
+        InputStream input;
+        if (status >= 200 && status < 300) {
+            input = connection.getInputStream();
+        } else {
+            input = connection.getErrorStream();
+        }
+
+        String response = "";
+        if (input != null) {
+            response = new String(input.readAllBytes(),
+                    StandardCharsets.UTF_8);
+            input.close();
+        }
+
+        if (status < 200 || status >= 300) {
+            throw new Exception(response);
+        }
+        return response;
+    }
+
+    // Change GET /users answer into table rows.
+    // Each line is: id|name|email|role|status
+    private ArrayList<String[]> parseUsers(String answer) {
+        ArrayList<String[]> users = new ArrayList<>();
+        String[] lines = answer.split("\n");
+
+        for (String line : lines) {
+            if (line.trim().isEmpty()) {
+                continue;
+            }
+            users.add(line.split("\\|", -1));
+        }
+        return users;
     }
 }
